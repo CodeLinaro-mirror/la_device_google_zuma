@@ -52,10 +52,7 @@ class Dumpstate : public BnDumpstateDevice {
 
     // Text sections that can be dumped individually on the command line in
     // addition to being included in full dumps
-    void dumpDevfreqSection(int fd);
-    void dumpMemorySection(int fd);
     void dumpDisplaySection(int fd);
-    void dumpLEDSection(int fd);
 
     void dumpLogSection(int fd, int fdModem);
 
@@ -63,7 +60,6 @@ class Dumpstate : public BnDumpstateDevice {
     void dumpModemLogs(int fd, const std::string &destDir);
     void dumpRadioLogs(int fd, const std::string &destDir);
     void dumpCameraLogs(int fd, const std::string &destDir);
-    void dumpGpsLogs(int fd, const std::string &destDir);
     void dumpGxpLogs(int fd, const std::string &destDir);
 
     // Hybrid and binary sections that require an additional file descriptor
