@@ -19,7 +19,9 @@
 #include <AocStateResidencyDataProvider.h>
 #include <CpupmStateResidencyDataProvider.h>
 #include <DevfreqStateResidencyDataProvider.h>
-#include <DvfsStateResidencyDataProvider.h>
+#include <DisplayMrrStateResidencyDataProvider.h>
+#include <AdaptiveDvfsStateResidencyDataProvider.h>
+#include <TpuDvfsStateResidencyDataProvider.h>
 #include <UfsStateResidencyDataProvider.h>
 #include <dataproviders/GenericStateResidencyDataProvider.h>
 #include <dataproviders/IioEnergyMeterDataProvider.h>
@@ -32,10 +34,13 @@
 #include <android/binder_manager.h>
 #include <android/binder_process.h>
 #include <log/log.h>
+#include <sys/stat.h>
 
+using aidl::android::hardware::power::stats::AdaptiveDvfsStateResidencyDataProvider;
 using aidl::android::hardware::power::stats::AocStateResidencyDataProvider;
 using aidl::android::hardware::power::stats::CpupmStateResidencyDataProvider;
 using aidl::android::hardware::power::stats::DevfreqStateResidencyDataProvider;
+using aidl::android::hardware::power::stats::DisplayMrrStateResidencyDataProvider;
 using aidl::android::hardware::power::stats::DvfsStateResidencyDataProvider;
 using aidl::android::hardware::power::stats::UfsStateResidencyDataProvider;
 using aidl::android::hardware::power::stats::EnergyConsumerType;
@@ -43,6 +48,7 @@ using aidl::android::hardware::power::stats::GenericStateResidencyDataProvider;
 using aidl::android::hardware::power::stats::IioEnergyMeterDataProvider;
 using aidl::android::hardware::power::stats::PixelStateResidencyDataProvider;
 using aidl::android::hardware::power::stats::PowerStatsEnergyConsumer;
+using aidl::android::hardware::power::stats::TpuDvfsStateResidencyDataProvider;
 
 // TODO (b/181070764) (b/182941084):
 // Remove this when Wifi/BT energy consumption models are available or revert before ship
@@ -163,94 +169,19 @@ void addAoC(std::shared_ptr<PowerStats> p) {
 void addDvfsStats(std::shared_ptr<PowerStats> p) {
     // A constant to represent the number of nanoseconds in one millisecond
     const int NS_TO_MS = 1000000;
+    std::string path = "/sys/devices/platform/acpm_stats/fvp_stats";
+
+    std::vector<std::pair<std::string, std::string>> adpCfgs = {
+        std::make_pair("CL0", "/sys/devices/system/cpu/cpufreq/policy0/stats"),
+        std::make_pair("CL1", "/sys/devices/system/cpu/cpufreq/policy4/stats"),
+        std::make_pair("CL2", "/sys/devices/system/cpu/cpufreq/policy8/stats"),
+        std::make_pair("MIF",
+                "/sys/devices/platform/17000010.devfreq_mif/devfreq/17000010.devfreq_mif")};
+
+    p->addStateResidencyDataProvider(std::make_unique<AdaptiveDvfsStateResidencyDataProvider>(
+            path, NS_TO_MS, adpCfgs));
 
     std::vector<DvfsStateResidencyDataProvider::Config> cfgs;
-
-    cfgs.push_back({"CL0", {
-        std::make_pair("2147MHz", "2147000"),
-        std::make_pair("2098MHz", "2098000"),
-        std::make_pair("2024MHz", "2024000"),
-        std::make_pair("1950MHz", "1950000"),
-        std::make_pair("1844MHz", "1844000"),
-        std::make_pair("1704MHz", "1704000"),
-        std::make_pair("1548MHz", "1548000"),
-        std::make_pair("1475MHz", "1475000"),
-        std::make_pair("1328MHz", "1328000"),
-        std::make_pair("1197MHz", "1197000"),
-        std::make_pair("1098MHz", "1098000"),
-        std::make_pair("975MHz", "975000"),
-        std::make_pair("820MHz", "820000"),
-        std::make_pair("615MHz", "615000"),
-        std::make_pair("324MHz", "324000"),
-    }});
-
-    cfgs.push_back({"CL1", {
-        std::make_pair("2450MHz", "2450000"),
-        std::make_pair("2352MHz", "2352000"),
-        std::make_pair("2245MHz", "2245000"),
-        std::make_pair("2130MHz", "2130000"),
-        std::make_pair("1999MHz", "1999000"),
-        std::make_pair("1836MHz", "1836000"),
-        std::make_pair("1622MHz", "1622000"),
-        std::make_pair("1549MHz", "1549000"),
-        std::make_pair("1418MHz", "1418000"),
-        std::make_pair("1328MHz", "1328000"),
-        std::make_pair("1221MHz", "1221000"),
-        std::make_pair("1082MHz", "1082000"),
-        std::make_pair("910MHz", "910000"),
-        std::make_pair("721MHz", "721000"),
-        std::make_pair("697MHz", "697000"),
-        std::make_pair("578MHz", "578000"),
-        std::make_pair("402MHz", "402000"),
-    }});
-
-    cfgs.push_back({"CL2", {
-        std::make_pair("3015MHz", "3015000"),
-        std::make_pair("2914MHz", "2914000"),
-        std::make_pair("2802MHz", "2802000"),
-        std::make_pair("2687MHz", "2687000"),
-        std::make_pair("2556MHz", "2556000"),
-        std::make_pair("2409MHz", "2409000"),
-        std::make_pair("2294MHz", "2294000"),
-        std::make_pair("2147MHz", "2147000"),
-        std::make_pair("2049MHz", "2049000"),
-        std::make_pair("1901MHz", "1901000"),
-        std::make_pair("1852MHz", "1852000"),
-        std::make_pair("1745MHz", "1745000"),
-        std::make_pair("1557MHz", "1557000"),
-        std::make_pair("1328MHz", "1328000"),
-        std::make_pair("1164MHz", "1164000"),
-        std::make_pair("893MHz", "893000"),
-        std::make_pair("500MHz", "500000"),
-    }});
-
-    cfgs.push_back({"MIF", {
-        std::make_pair("3744MHz", "3744000"),
-        std::make_pair("3172MHz", "3172000"),
-        std::make_pair("2730MHz", "2730000"),
-        std::make_pair("2288MHz", "2288000"),
-        std::make_pair("2028MHz", "2028000"),
-        std::make_pair("1716MHz", "1716000"),
-        std::make_pair("1539MHz", "1539000"),
-        std::make_pair("1352MHz", "1352000"),
-        std::make_pair("1014MHz", "1014000"),
-        std::make_pair("845MHz", "845000"),
-        std::make_pair("676MHz", "676000"),
-        std::make_pair("546MHz", "546000"),
-        std::make_pair("421MHz", "421000"),
-    }});
-
-    cfgs.push_back({"TPU", {
-        std::make_pair("1119MHz", "1119000"),
-        std::make_pair("1066MHz", "1066000"),
-        std::make_pair("967MHz", "967000"),
-        std::make_pair("845MHz", "845000"),
-        std::make_pair("712MHz", "712000"),
-        std::make_pair("627MHz", "627000"),
-        std::make_pair("455MHz", "455000"),
-        std::make_pair("226MHz", "226000"),
-    }});
-
     cfgs.push_back({"AUR", {
         std::make_pair("1065MHz", "1065000"),
         std::make_pair("861MHz", "861000"),
@@ -262,7 +193,21 @@ void addDvfsStats(std::shared_ptr<PowerStats> p) {
     }});
 
     p->addStateResidencyDataProvider(std::make_unique<DvfsStateResidencyDataProvider>(
-            "/sys/devices/platform/acpm_stats/fvp_stats", NS_TO_MS, cfgs));
+            path, NS_TO_MS, cfgs));
+
+    // TPU DVFS
+    const int TICK_TO_MS = 100;
+    std::vector<std::string> freqs = {
+            "1119000",
+            "1066000",
+            "845000",
+            "712000",
+            "627000",
+            "455000",
+            "226000"
+    };
+    p->addStateResidencyDataProvider(std::make_unique<TpuDvfsStateResidencyDataProvider>(
+            "/sys/devices/platform/1a000000.rio/tpu_usage", freqs, TICK_TO_MS));
 }
 
 void addSoC(std::shared_ptr<PowerStats> p) {
@@ -675,13 +620,16 @@ void addTPU(std::shared_ptr<PowerStats> p) {
     stateCoeffs = {
         // TODO (b/197721618): Measuring the TPU power numbers
         {"226000",  10},
-        {"627000",  20},
-        {"845000",  30},
-        {"1066000", 40}};
+        {"455000",  20},
+        {"627000",  30},
+        {"712000",  40},
+        {"845000",  50},
+        {"967000",  60},
+        {"1119000", 70}};
 
     p->addEnergyConsumer(PowerStatsEnergyConsumer::createMeterAndAttrConsumer(p,
-            EnergyConsumerType::OTHER, "TPU", {"S10M_VDD_TPU"},
-            {{UID_TIME_IN_STATE, "/sys/class/edgetpu/edgetpu-soc/device/tpu_usage"}},
+            EnergyConsumerType::OTHER, "TPU", {"S7M_VDD_TPU"},
+            {{UID_TIME_IN_STATE, "/sys/devices/platform/1a000000.rio/tpu_usage"}},
             stateCoeffs));
 }
 
@@ -700,6 +648,11 @@ void addPixelStateResidencyDataProvider(std::shared_ptr<PowerStats> p) {
     pixelSdp->start();
 
     p->addStateResidencyDataProvider(std::move(pixelSdp));
+}
+
+void addDisplayMRR(std::shared_ptr<PowerStats> p) {
+    p->addStateResidencyDataProvider(std::make_unique<DisplayMrrStateResidencyDataProvider>(
+            "Display", "/sys/class/drm/card0/device/primary-panel/"));
 }
 
 void addZumaCommonDataProviders(std::shared_ptr<PowerStats> p) {
@@ -741,6 +694,14 @@ void addNFC(std::shared_ptr<PowerStats> p) {
     cfgs.emplace_back(generateGenericStateResidencyConfigs(nfcStateConfig, nfcStateHeaders),
             "NFC", "NFC subsystem");
 
+    std::string path;
+    struct stat buffer;
+    for (int i = 0; i < 10; i++) {
+        std::string idx = std::to_string(i);
+        path = "/sys/devices/platform/10c80000.hsi2c/i2c-" + idx + "/" + idx + "-0008/power_stats";
+        if (!stat(path.c_str(), &buffer))
+            break;
+    }
     p->addStateResidencyDataProvider(std::make_unique<GenericStateResidencyDataProvider>(
-            "/sys/devices/platform/10c80000.hsi2c/i2c-6/6-0008/power_stats", cfgs));
+            path, cfgs));
 }
