@@ -224,7 +224,7 @@ PRODUCT_PROPERTY_OVERRIDES += \
 endif
 
 PRODUCT_PROPERTY_OVERRIDES += \
-	persist.sys.hdcp_checking=always
+	persist.sys.hdcp_checking=drm-only
 
 USE_LASSEN_OEMHOOK := true
 # The "power-anomaly-sitril" is added into PRODUCT_SOONG_NAMESPACES when
@@ -259,9 +259,11 @@ USE_SWIFTSHADER := false
 # HWUI
 TARGET_USES_VULKAN = true
 
+# "vendor/arm" doesn't exist in PDK build
 ifeq (,$(realpath $(TOPDIR)vendor/arm/mali/valhall/Android.bp))
 PRODUCT_SOONG_NAMESPACES += \
-	vendor/google_devices/zuma/prebuilts/firmware/gpu
+	vendor/google_devices/zuma/prebuilts/firmware/gpu \
+	vendor/google_devices/zuma/prebuilts/gpu
 else
 PRODUCT_SOONG_NAMESPACES += \
 	vendor/arm/mali/valhall
