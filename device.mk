@@ -232,6 +232,7 @@ USE_LASSEN_OEMHOOK := true
 ifneq ($(BOARD_WITHOUT_RADIO),true)
     $(call soong_config_set,sitril,use_lassen_oemhook_with_radio,true)
     PRODUCT_SOONG_NAMESPACES += vendor/google/tools/power-anomaly-sitril
+    $(call soong_config_set,grilservice,use_google_qns,true)
 endif
 
 # Use for GRIL
@@ -440,9 +441,6 @@ PRODUCT_COPY_FILES += \
 # For creating dtbo image
 PRODUCT_HOST_PACKAGES += \
 	mkdtimg
-
-PRODUCT_PACKAGES += \
-	messaging
 
 # CHRE
 ## Tools
