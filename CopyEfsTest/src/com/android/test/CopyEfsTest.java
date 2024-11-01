@@ -62,8 +62,39 @@ public class CopyEfsTest extends BaseHostJUnit4Test {
 
     private CommandResult RunAndCheckAdbCmd(String cmd) throws DeviceNotAvailableException {
         CommandResult r = getDevice().executeShellV2Command(cmd);
-        assertEquals("Failed to run " + cmd, r.getExitCode(), Integer.valueOf(0));
+        assertEquals("Failed to run " + cmd, Integer.valueOf(0), r.getExitCode());
         return r;
+    }
+
+    // Remove timestamps because ls on device does not support --time-style.
+    // Format is [permissions] [links] [uid] [gid] [size] time [name/symlink]
+    // time may vary greatly in formatting
+    // symlinks will be of the form a -> b
+    // So we can check for -> in the second to last spot to determine what position the timestamp ends at
+    // Remove totals because on disk block usage may change depending on filesystem
+    private String removeTimestamps(String input) {
+        StringBuilder output = new StringBuilder();
+        for (String line : input.split("\n")) {
+            String[] tokens = line.split("(?<![\\\\])\s+");
+            if (tokens[0].equals("total"))
+                continue;
+            if (tokens.length < 3) {
+                output.append(line + "\n");
+                continue;
+            }
+            int name_offset = 1;
+            if (tokens[tokens.length - 2].equals("->"))
+                name_offset = 3;
+            for (int i=0; i<tokens.length; i++) {
+                if (i >= 5 && i < tokens.length - name_offset)
+                    continue;
+                if (i != 0)
+                    output.append(" ");
+                output.append(tokens[i]);
+            }
+            output.append("\n");
+        }
+        return output.toString();
     }
 
     private void testDumpF2FS(String name) throws Exception {
@@ -81,16 +112,10 @@ public class CopyEfsTest extends BaseHostJUnit4Test {
         CommandResult r = RunAndCheckAdbCmd("diff -rq --no-dereference /data/local/tmp/efs_test/mnt /data/local/tmp/efs_test/dump");
         assertEquals(r.getStdout(), "");
 
-        // Remove timestamps because ls on device does not support --time-style. This is AWKward.
-        // Format is [permissions] [links] [uid] [gid] [size] time [name/symlink]
-        // time may have different numbers of blocks
-        // symlinks will be of the form a -> b
-        // So we can check for -> in the second to last spot to determine what position the timestamp ends at
-        // Remove totals because on disk block usage may change depending on filesystem
-        String ls_cmd = "cd /data/local/tmp/efs_test/%s;ls -AlnR . | awk {'if (NF>3 && $(NF-1) == \"->\") end=3; else end=1; for(i=6;i<=NF-end && i>0;i++)$i=\"\";if ($1 != \"total\"){print $0}'}";
+        String ls_cmd = "cd /data/local/tmp/efs_test/%s;ls -AlnR .";
         CommandResult mnt_ls = RunAndCheckAdbCmd(String.format(ls_cmd, "mnt"));
         CommandResult dump_ls = RunAndCheckAdbCmd(String.format(ls_cmd, "dump"));
-        assertEquals(mnt_ls.getStdout(), dump_ls.getStdout());
+        assertEquals(removeTimestamps(mnt_ls.getStdout()), removeTimestamps(dump_ls.getStdout()));
 
         getDevice().executeShellCommand("umount /data/local/tmp/efs_test/mnt");
         getDevice().executeShellCommand("rm -rf /data/local/tmp/efs_test/dump/*");
